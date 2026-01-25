@@ -8,6 +8,7 @@ import { Separator } from '@/components/ui/separator'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { Badge } from '@/components/ui/badge'
 import { Progress } from '@/components/ui/progress'
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter, DialogTrigger } from '@/components/ui/dialog'
 import {
   Image as ImageIcon,
   Video,
@@ -34,9 +35,12 @@ import { useMediaList } from '@/hooks/use-media-list'
 export default function Home() {
   const fileInputRef = useRef<HTMLInputElement>(null)
   const [selectedMedia, setSelectedMedia] = useState<string | null>(null)
+  const [selectedTool, setSelectedTool] = useState<string | null>(null)
   const [activeTab, setActiveTab] = useState<'images' | 'videos'>('images')
   const [isProcessing, setIsProcessing] = useState(false)
   const [processingProgress, setProcessingProgress] = useState(0)
+  const [showComingSoon, setShowComingSoon] = useState(false)
+  const [comingSoonTool, setComingSoonTool] = useState<{ name: string; description: string } | null>(null)
 
   const { upload, isUploading, uploadProgress, error: uploadError } = useMediaUpload()
   const { data: mediaData, isLoading: isLoadingMedia, refetch: refetchMedia } = useMediaList()
@@ -58,6 +62,22 @@ export default function Home() {
 
   const handleUploadClick = () => {
     fileInputRef.current?.click()
+  }
+
+  const handleToolClick = (tool: any) => {
+    if (!selectedMedia) {
+      return
+    }
+
+    // Show coming soon dialog for now
+    setComingSoonTool({ name: tool.name, description: tool.description })
+    setShowComingSoon(true)
+    setSelectedTool(tool.id)
+  }
+
+  const handleOpenProject = () => {
+    // Placeholder for project management
+    alert('Project management coming soon! This will allow you to create multiple projects and organize your media.')
   }
   const formatFileSize = (bytes: number): string => {
     if (bytes === 0) return '0 B'
@@ -106,7 +126,7 @@ export default function Home() {
             </div>
           </div>
           <div className="flex items-center gap-2">
-            <Button variant="outline" size="sm">
+            <Button variant="outline" size="sm" onClick={handleOpenProject}>
               <FolderOpen className="w-4 h-4 mr-2" />
               Open Project
             </Button>
@@ -358,7 +378,10 @@ export default function Home() {
               {(activeTab === 'images' ? imageTools : videoTools).map((tool) => (
                 <Card
                   key={tool.id}
-                  className="cursor-pointer transition-all hover:shadow-md hover:border-primary/50"
+                  className={`cursor-pointer transition-all hover:shadow-md hover:border-primary/50 ${
+                    !selectedMedia ? 'opacity-50 cursor-not-allowed' : ''
+                  } ${selectedTool === tool.id ? 'ring-2 ring-primary' : ''}`}
+                  onClick={() => handleToolClick(tool)}
                 >
                   <CardContent className="p-4">
                     <div className="flex items-start gap-3">
@@ -401,6 +424,34 @@ export default function Home() {
           </div>
         </aside>
       </main>
+
+      {/* Coming Soon Dialog */}
+      <Dialog open={showComingSoon} onOpenChange={setShowComingSoon}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Feature Coming Soon</DialogTitle>
+            <DialogDescription>
+              {comingSoonTool && (
+                <div className="space-y-2">
+                  <div>
+                    <span className="font-semibold">Feature:</span> {comingSoonTool.name}
+                  </div>
+                  <div>
+                    <span className="font-semibold">Description:</span> {comingSoonTool.description}
+                  </div>
+                  <div className="text-sm text-muted-foreground pt-2">
+                    This AI-powered feature is currently under development and will be available in an upcoming release. 
+                    Stay tuned for updates!
+                  </div>
+                </div>
+              )}
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <Button onClick={() => setShowComingSoon(false)}>Got it</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
       {/* Footer */}
       <footer className="border-t bg-card/50 backdrop-blur-sm py-3 px-4 mt-auto">
