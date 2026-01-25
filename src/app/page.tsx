@@ -291,9 +291,9 @@ export default function Home() {
                   <p className="text-muted-foreground mb-4">
                     Upload or select media to start editing
                   </p>
-                  <Button size="lg">
+                  <Button size="lg" onClick={handleUploadClick} disabled={isUploading}>
                     <Upload className="w-5 h-5 mr-2" />
-                    Upload Media
+                    {isUploading ? `Uploading... ${uploadProgress}%` : 'Upload Media'}
                   </Button>
                 </div>
               </div>
