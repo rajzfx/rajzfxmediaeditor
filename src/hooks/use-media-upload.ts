@@ -49,12 +49,13 @@ export function useMediaUpload() {
       })
 
       clearInterval(progressInterval)
-      setUploadProgress(100)
 
       if (!response.ok) {
         const errorData = await response.json()
         throw new Error(errorData.error?.message || 'Upload failed')
       }
+
+      setUploadProgress(100)
 
       const data = await response.json()
       return data.data

@@ -135,15 +135,41 @@ export async function POST(req: NextRequest) {
     // Get or create project
     let currentProjectId = projectId
     if (!currentProjectId) {
-      // Create a default project if none provided
-      const project = await db.project.create({
-        data: {
-          name: 'Default Project',
-          description: 'Auto-created project',
-          userId: 'default-user' // In a real app, this would come from authentication
+      // Create or get default user first
+      let defaultUser = await db.user.findUnique({
+        where: { email: 'default-user@example.com' }
+      })
+
+      if (!defaultUser) {
+        defaultUser = await db.user.create({
+          data: {
+            email: 'default-user@example.com',
+            name: 'Default User'
+          }
+        })
+      }
+
+      // Check if default project exists for this user
+      const existingProject = await db.project.findFirst({
+        where: {
+          userId: defaultUser.id,
+          name: 'Default Project'
         }
       })
-      currentProjectId = project.id
+
+      if (existingProject) {
+        currentProjectId = existingProject.id
+      } else {
+        // Create a default project if none provided
+        const project = await db.project.create({
+          data: {
+            name: 'Default Project',
+            description: 'Auto-created project',
+            userId: defaultUser.id
+          }
+        })
+        currentProjectId = project.id
+      }
     }
 
     // Create media file record in database
