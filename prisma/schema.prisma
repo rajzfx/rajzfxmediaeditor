@@ -1,9 +1,6 @@
 // This is your Prisma schema file,
 // learn more about it in the docs: https://pris.ly/d/prisma-schema
 
-// Looking for ways to speed up your queries, or scale easily with your serverless or edge functions?
-// Try Prisma Accelerate: https://pris.ly/cli/accelerate-init
-
 generator client {
   provider = "prisma-client-js"
 }
@@ -13,20 +10,227 @@ datasource db {
   url      = env("DATABASE_URL")
 }
 
+// ============================================
+// User & Preferences
+// ============================================
+
 model User {
-  id        String   @id @default(cuid())
-  email     String   @unique
-  name      String?
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
+  id           String           @id @default(cuid())
+  email        String           @unique
+  name         String?
+  createdAt    DateTime         @default(now())
+  updatedAt    DateTime         @updatedAt
+  preferences  UserPreference[]
+  projects     Project[]
 }
 
-model Post {
-  id        String   @id @default(cuid())
-  title     String
-  content   String?
-  published Boolean  @default(false)
-  authorId  String
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
+model UserPreference {
+  id          String   @id @default(cuid())
+  userId      String
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  key         String   @unique
+  value       String
+  category    String?  // e.g., "ui", "processing", "export"
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@index([userId])
+  @@index([category])
+}
+
+// ============================================
+// Projects
+// ============================================
+
+model Project {
+  id          String       @id @default(cuid())
+  name        String
+  description String?
+  userId      String
+  user        User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  mediaFiles  MediaFile[]
+  settings    String?      // JSON string for project settings
+  createdAt   DateTime     @default(now())
+  updatedAt   DateTime     @updatedAt
+
+  @@index([userId])
+  @@index([createdAt])
+}
+
+// ============================================
+// Media Files
+// ============================================
+
+model MediaFile {
+  id            String          @id @default(cuid())
+  projectId     String
+  project       Project         @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  fileName      String
+  originalPath  String          // Path to original file
+  previewPath   String?         // Path to preview image
+  mediaType     MediaType
+  width         Int?
+  height        Int?
+  duration      Float?          // For videos, in seconds
+  fileSize      Int             // In bytes
+  format        String?         // e.g., "png", "jpg", "mp4", "webm"
+  operations    MediaOperation[]
+  exportTasks   ExportTask[]
+  createdAt     DateTime        @default(now())
+  updatedAt     DateTime        @updatedAt
+
+  @@index([projectId])
+  @@index([mediaType])
+  @@index([createdAt])
+}
+
+enum MediaType {
+  IMAGE
+  VIDEO
+}
+
+// ============================================
+// Media Operations (Non-destructive editing)
+// ============================================
+
+model MediaOperation {
+  id            String        @id @default(cuid())
+  mediaFileId   String
+  mediaFile     MediaFile     @relation(fields: [mediaFileId], references: [id], onDelete: Cascade)
+  type          OperationType
+  parameters    String        // JSON string for operation parameters
+  modelVersion  String?       // AI model version used
+  resultPath    String?       // Path to processed result
+  resultSize    Int?          // In bytes
+  processingMs  Int?          // Processing time in milliseconds
+  order         Int           // Order in operation stack
+  status        OperationStatus
+  errorMessage  String?
+  createdAt     DateTime      @default(now())
+  updatedAt     DateTime      @updatedAt
+
+  @@index([mediaFileId])
+  @@index([type])
+  @@index([order])
+  @@index([status])
+}
+
+enum OperationType {
+  // Image operations
+  ENHANCE
+  UPSCALE
+  REMOVE_BACKGROUND
+  INPAINT
+  STYLE_TRANSFER
+  COLOR_CORRECT
+  DENOISE
+  SHARPEN
+  CROP
+  ROTATE
+  RESIZE
+
+  // Video operations
+  VIDEO_ENHANCE
+  VIDEO_UPSCALE
+  STABILIZE
+  REMOVE_OBJECT
+  EXTRACT_FRAMES
+  ASSEMBLE_FRAMES
+  COLOR_GRADE
+  TEMPORAL_EFFECTS
+}
+
+enum OperationStatus {
+  PENDING
+  PROCESSING
+  COMPLETED
+  FAILED
+  CANCELLED
+}
+
+// ============================================
+// Export Tasks
+// ============================================
+
+model ExportTask {
+  id          String          @id @default(cuid())
+  mediaFileId String
+  mediaFile   MediaFile       @relation(fields: [mediaFileId], references: [id], onDelete: Cascade)
+  exportPath  String          // Path to exported file
+  format      String          // e.g., "png", "jpg", "mp4", "webm"
+  quality     Int?            // Quality level (1-100)
+  settings    String?         // JSON string for export settings
+  status      ExportStatus
+  progress    Float           @default(0) // 0-100
+  fileSize    Int?            // In bytes
+  errorMessage String?
+  startedAt   DateTime?
+  completedAt DateTime?
+  createdAt   DateTime        @default(now())
+  updatedAt   DateTime        @updatedAt
+
+  @@index([mediaFileId])
+  @@index([status])
+  @@index([createdAt])
+}
+
+enum ExportStatus {
+  PENDING
+  PROCESSING
+  COMPLETED
+  FAILED
+  CANCELLED
+}
+
+// ============================================
+// Presets
+// ============================================
+
+model Preset {
+  id          String   @id @default(cuid())
+  name        String
+  description String?
+  category    String   // e.g., "image-enhancement", "video-upscaling", "color-grading"
+  operations  String   // JSON string of operation chain
+  isSystem    Boolean  @default(false) // System presets vs user presets
+  version     String   @default("1.0.0")
+  thumbnail   String?  // Preview image path
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@index([category])
+  @@index([isSystem])
+}
+
+// ============================================
+// Batch Processing Jobs
+// ============================================
+
+model BatchJob {
+  id          String          @id @default(cuid())
+  name        String?
+  mediaIds    String          // JSON array of media IDs
+  operations  String          // JSON string of operations to apply
+  status      BatchJobStatus
+  progress    Float           @default(0) // 0-100
+  completed   Int             @default(0)
+  failed      Int             @default(0)
+  results     String?         // JSON string mapping media IDs to result paths
+  errors      String?         // JSON string of errors per media ID
+  startedAt   DateTime?
+  completedAt DateTime?
+  createdAt   DateTime        @default(now())
+  updatedAt   DateTime        @updatedAt
+
+  @@index([status])
+  @@index([createdAt])
+}
+
+enum BatchJobStatus {
+  PENDING
+  RUNNING
+  COMPLETED
+  FAILED
+  CANCELLED
+  PARTIALLY_COMPLETED
 }

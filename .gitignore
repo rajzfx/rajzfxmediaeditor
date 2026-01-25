@@ -47,3 +47,14 @@ test
 prompt
 
 server.log
+
+# media files (uploads and processed)
+/public/uploads/
+/public/processed/
+
+# database (keep schema only)
+db/*.db
+db/*.db-journal
+
+# prisma (keep schema only)
+prisma/migrations/
